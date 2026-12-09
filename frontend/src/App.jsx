@@ -8,12 +8,16 @@ function App() {
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
     const [store, setStore] = useState('');
+    const [history, setHistory] = useState([]);
 
     useEffect(() => {
     fetch('/api/items')
       .then(response => response.json())
-      .then(data => setItems(data.items));
-    }, []);
+      .then(data => {
+        setItems(data.items);
+        setHistory(data.history);
+      });
+  }, []);
 
 
     async function addItem() {
@@ -37,6 +41,17 @@ function App() {
     const newItem = await response.json();
 
     setItems(previous => [...previous, newItem]);
+    
+    setHistory(previous => {
+      if (previous.some(
+        name => name.toLowerCase() === newItem.name.toLowerCase()
+      )) {
+        return previous;
+      }
+
+      return [...previous, newItem.name];
+    });
+
     setItem('');
     setAmount('');
     setNote('');
@@ -84,7 +99,14 @@ function App() {
                 value={item}
                 onChange={e => setItem(e.target.value)}
                 placeholder="Shopping item"
+                list="product-history"
             />
+
+            <datalist id="product-history">
+                {history.map(name => (
+                <option key={name} value={name} />
+                ))}
+            </datalist>
 
             <input
                 value={amount}
