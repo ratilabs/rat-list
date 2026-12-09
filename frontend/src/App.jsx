@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 
-  
 
 function App() {
+    
     const [item, setItem] = useState('');
     const [items, setItems] = useState([]);
-
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    const [store, setStore] = useState('');
 
     useEffect(() => {
     fetch('/api/items')
@@ -22,7 +24,12 @@ function App() {
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ name: item.trim() })
+      body: JSON.stringify({
+        name: item.trim(),
+        amount: amount.trim(),
+        note: note.trim(),
+        store: store
+      })
     });
 
     if (!response.ok) return;
@@ -31,6 +38,9 @@ function App() {
 
     setItems(previous => [...previous, newItem]);
     setItem('');
+    setAmount('');
+    setNote('');
+    setStore('');
     }
 
 
@@ -76,6 +86,27 @@ function App() {
                 placeholder="Shopping item"
             />
 
+            <input
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+                placeholder="Amount (optional)"
+            />
+
+            <input
+                value={note}
+                onChange={e => setNote(e.target.value)}
+                placeholder="Note (optional)"
+            />
+
+            <select
+                value={store}
+                onChange={e => setStore(e.target.value)}
+            >
+                <option value="">Any store</option>
+                <option value="HEB">HEB</option>
+                <option value="Sams">Sam's</option>
+            </select>
+
             <button onClick={addItem}>Add</button>
 
             <ul>
@@ -88,6 +119,9 @@ function App() {
                         onChange={() => toggleItem(item)}
                     />
                     {item.name}
+                    {item.amount && ` — ${item.amount}`}
+                    {item.note && ` (${item.note})`}
+                    {item.store && ` [${item.store}]`}
                     </label>
                     <button onClick={() => deleteItem(item.id)}>
                         Delete
