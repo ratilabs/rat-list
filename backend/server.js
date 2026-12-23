@@ -1,3 +1,7 @@
+const cookieParser = require('cookie-parser');
+const { timingSafeEqual } = require('node:crypto');
+const { rateLimit } = require('express-rate-limit');
+
 const express = require('express');
 
 const fs = require('node:fs');
@@ -10,6 +14,56 @@ const port = 3000;
 const dataFile = path.join(__dirname, 'items.json');
 
 app.use(express.json());
+
+const accessCode = process.env.RATLIST_ACCESS_CODE;
+const cookieSecret = process.env.RATLIST_COOKIE_SECRET;
+
+if (!accessCode || !cookieSecret) {
+    throw new Error('Authentication configuration missing');
+}
+
+app.use(cookieParser(cookieSecret));
+
+const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    message: { error: 'Too many login attempts' }
+});
+
+app.post('/api/login', loginLimiter, (req, res) => {
+    const supplied = Buffer.from(String(req.body?.code ?? ''));
+    const expected = Buffer.from(accessCode);
+
+    if (supplied.length !== expected.length ||
+        !timingSafeEqual(supplied, expected)) {
+        return res.status(401).json({
+            error: 'Invalid access code'
+        });
+    }
+
+    res.cookie('ratlist_session', 'authenticated', {
+        signed: true,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 365 * 24 * 60 * 60 * 1000
+    });
+
+    res.json({ authenticated: true });
+});
+
+app.use('/api/items', (req, res, next) => {
+    if (req.signedCookies.ratlist_session !== 'authenticated') {
+        return res.status(401).json({
+            error: 'Authentication required'
+        });
+    }
+
+    next();
+});
 
 function loadData() {
     if (!fs.existsSync(dataFile)) {

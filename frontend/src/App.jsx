@@ -9,16 +9,52 @@ function App() {
     const [note, setNote] = useState('');
     const [store, setStore] = useState('');
     const [history, setHistory] = useState([]);
+    const [authenticated, setAuthenticated] = useState(null);
+    const [code, setCode] = useState('');
+    const [loginError, setLoginError] = useState('');
 
-    useEffect(() => {
-    fetch('/api/items')
-      .then(response => response.json())
-      .then(data => {
+    async function loadItems() {
+        const response = await fetch('/api/items');
+
+        if (response.status === 401) {
+            setAuthenticated(false);
+            return;
+        }
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
         setItems(data.items);
         setHistory(data.history);
-      });
-  }, []);
+        setAuthenticated(true);
+    }
 
+    useEffect(() => {
+        loadItems();
+    }, []);
+
+
+    async function login(e) {
+        e.preventDefault();
+        setLoginError('');
+
+        const response = await fetch('/api/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ code })
+        });
+
+        if (!response.ok) {
+            setLoginError('Invalid access code');
+            return;
+        }
+
+        setCode('');
+        await loadItems();
+    }
 
     async function addItem() {
     if (!item.trim()) return;
@@ -91,6 +127,40 @@ function App() {
         ));
     }
 
+
+    if (authenticated === null) {
+        return <main className="app">Loading...</main>;
+    }
+
+    if (!authenticated) {
+        return (
+            <main className="app">
+                <header className="app-header">
+                    <h1>RatList</h1>
+                    <p>Real problems. Simple solutions.</p>
+                </header>
+
+                <form className="add-card" onSubmit={login}>
+                    <h2>Access code</h2>
+
+                    <input
+                        type="password"
+                        inputMode="numeric"
+                        value={code}
+                        onChange={e => setCode(e.target.value)}
+                        placeholder="Enter access code"
+                        required
+                    />
+
+                    {loginError && <p>{loginError}</p>}
+
+                    <button className="add-button" type="submit">
+                        Unlock
+                    </button>
+                </form>
+            </main>
+        );
+    }    
     return (
     <main className="app">
       <header className="app-header">
